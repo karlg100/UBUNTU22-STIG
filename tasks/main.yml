@@ -159,6 +159,23 @@
         msg: "Warning!! changes have been made that require a reboot to be implemented but skip reboot was set - Can affect compliance check results"
       changed_when: false
 
+- name: "Verify FIPS kernel status after the requested reboot"
+  when:
+    - ubtu22stig_671010
+    - ubtu22stig_subscribed
+    - ubtu22stig_disruption_high
+    - reboot_required
+    - not skip_reboot
+    - not audit_only
+    - not ansible_check_mode
+  tags:
+    - UBTU-22-671010
+    - fips
+  ansible.builtin.command: cat /proc/sys/crypto/fips_enabled
+  register: discovered_fips_after_reboot
+  changed_when: false
+  failed_when: discovered_fips_after_reboot.rc != 0 or discovered_fips_after_reboot.stdout | trim != '1'
+
 - name: "Run post remediation audit"
   when: run_audit
   tags:

@@ -13,28 +13,48 @@
     - NIST800-53R4_SC-13
     - fips
   block:
-    - name: "HIGH | UBTU-22-671010 | PATCH | Ubuntu 22.04 LTS must implement NIST FIPS-validated cryptography to protect classified information and for the following: To provision digital signatures, to generate cryptographic hashes, and to protect unclassified information requiring confidentiality and cryptographic protection in accordance with applicable federal laws, Executive Orders, directives, policies, regulations, and standards. | Enable FIPS"
+    - name: HIGH | UBTU-22-671010 | AUDIT | Read the running kernel FIPS status
+      ansible.builtin.command: cat /proc/sys/crypto/fips_enabled
+      register: discovered_fips_kernel_status
+      changed_when: false
+      failed_when: discovered_fips_kernel_status.rc not in [0, 1]
+      check_mode: false
+
+    - name: HIGH | UBTU-22-671010 | PATCH | Enable Canonical FIPS updates
       when:
         - ubtu22stig_subscribed
         - ubtu22stig_disruption_high
-      ansible.builtin.lineinfile:
-        path: /proc/sys/crypto/fips_enabled
-        create: true
-        regexp: 0
-        line: 1
-        mode: 'ugo-wx'
+        - discovered_fips_kernel_status.stdout | trim != '1'
+      block:
+        - name: HIGH | UBTU-22-671010 | AUDIT | Read Ubuntu Pro service status
+          ansible.builtin.command: pro status --format json
+          register: discovered_fips_pro_status
+          changed_when: false
+          check_mode: false
+
+        - name: HIGH | UBTU-22-671010 | PATCH | Install FIPS packages through Ubuntu Pro
+          when: >-
+            (discovered_fips_pro_status.stdout | from_json).services |
+            selectattr('name', 'equalto', 'fips-updates') |
+            selectattr('status', 'equalto', 'enabled') | list | length == 0
+          ansible.builtin.command: pro enable fips-updates --assume-yes
+          changed_when: true
+
+        - name: HIGH | UBTU-22-671010 | PATCH | Require reboot into the FIPS kernel
+          ansible.builtin.set_fact:
+            reboot_required: true
 
     - name: "HIGH | UBTU-22-671010 | WARN | Ubuntu 22.04 LTS must implement NIST FIPS-validated cryptography to protect classified information and for the following: To provision digital signatures, to generate cryptographic hashes, and to protect unclassified information requiring confidentiality and cryptographic protection in accordance with applicable federal laws, Executive Orders, directives, policies, regulations, and standards. | Warning"
       when:
-        - not ubtu22stig_subscribed
-        - not ubtu22stig_disruption_high
+        - discovered_fips_kernel_status.stdout | trim != '1'
+        - not ubtu22stig_subscribed or not ubtu22stig_disruption_high
       ansible.builtin.debug:
-        msg: "Warning!! - Unable carry out UBTU-22-671010 for FIPS enablement, System is not subscribed"
+        msg: "Warning!! FIPS is not active. Ubuntu Pro subscription and disruption_high are required for automatic enablement; otherwise enable fips-updates during a maintenance window and reboot."
 
     - name: "HIGH | UBTU-22-671010 | WARN | Ubuntu 22.04 LTS must implement NIST FIPS-validated cryptography to protect classified information and for the following: To provision digital signatures, to generate cryptographic hashes, and to protect unclassified information requiring confidentiality and cryptographic protection in accordance with applicable federal laws, Executive Orders, directives, policies, regulations, and standards. | Warning"
       when:
-        - not ubtu22stig_subscribed
-        - not ubtu22stig_disruption_high
+        - discovered_fips_kernel_status.stdout | trim != '1'
+        - not ubtu22stig_subscribed or not ubtu22stig_disruption_high
       vars:
         warn_control_id: 'HIGH | UBTU-22-671010'
       ansible.builtin.import_tasks:
