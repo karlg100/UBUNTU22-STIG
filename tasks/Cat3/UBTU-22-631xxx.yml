@@ -17,10 +17,10 @@
     - name: LOW | UBTU-22-631015 | AUDIT | Ubuntu 22.04 LTS must be configured such that Pluggable Authentication Module (PAM) prohibits the use of cached authentications after one day. | find current settings
       ansible.builtin.find:
         paths: /etc/sssd
-        contains: ^\s*offline_credentials_expiration\s*=\s*((?!1).)*$
+        contains: ^\s*offline_credentials_expiration\s*=\s*(?!1\s*$)\S+
         recurse: true
         pattern: '*.conf'
-        read_whole_file: true
+        read_whole_file: false
       register: discovered_security_cached_auth_timeout
 
     - name: LOW | UBTU-22-631015 | AUDIT | Ubuntu 22.04 LTS must be configured such that Pluggable Authentication Module (PAM) prohibits the use of cached authentications after one day. | check for sssd.conf
@@ -30,11 +30,12 @@
 
     - name: LOW | UBTU-22-631015 | PATCH | Ubuntu 22.04 LTS must be configured such that Pluggable Authentication Module (PAM) prohibits the use of cached authentications after one day. | comment out settings
       ansible.builtin.lineinfile:
-        path: "{{ item }}"
+        path: "{{ item.path }}"
         backrefs: true
         regexp: ^\s*offline_credentials_expiration(.*)
         line: '#offline_credentials_expiration \1'
       loop: "{{ discovered_security_cached_auth_timeout.files }}"
+      notify: Restart_sssd
 
     # The sssd package ships no sssd.conf, and this role does not create one: a file
     # holding only this key has no [sssd] section or domain and would be invalid.

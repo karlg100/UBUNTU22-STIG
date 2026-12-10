@@ -96,3 +96,8 @@
   register: discovered_library_file_group_fix
   changed_when: discovered_library_file_group_fix.stdout | length > 0
   failed_when: discovered_library_file_group_fix.rc not in [ 0, 1 ]
+
+- name: Restart_sssd
+  ansible.builtin.systemd:
+    name: sssd
+    state: restarted
