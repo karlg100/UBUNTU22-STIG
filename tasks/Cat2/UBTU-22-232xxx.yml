@@ -469,7 +469,7 @@
     - name: MEDIUM | UBTU-22-232055 | AUDIT | Ubuntu 22.04 LTS must have system commands group-owned by "root" or a system account. | Discover
       ansible.builtin.shell: |
         set -o pipefail
-        find /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin ! -user root -type f -exec stat -c "%n" '{}' \;
+        find -L /bin /sbin /usr/bin /usr/sbin /usr/local/bin /usr/local/sbin ! -group root -type f ! -perm /2000 -exec stat -c "%n" '{}' \;
       args:
         executable: "{{ ubtu22stig_shell_executable }}"
       changed_when: false
@@ -483,7 +483,7 @@
       ansible.builtin.file:
         path: "{{ item }}"
         state: file
-        owner: root
+        group: root
       loop: "{{ discovered_system_bin_files_group.stdout_lines }}"
 
     - name: MEDIUM | UBTU-22-232055 | AUDIT | Ubuntu 22.04 LTS must have system commands group-owned by "root" or a system account. | Warning
@@ -491,12 +491,12 @@
         - not ubtu22stig_disruption_high
         - discovered_system_bin_files_group.stdout | length > 0
       ansible.builtin.debug:
-        msg: "Warning!! The following files are not owned by root please investigate {{ discovered_system_bin_files_group.stdout_lines }}"
+        msg: "Warning!! The following files are not group-owned by root please investigate {{ discovered_system_bin_files_group.stdout_lines }}"
 
     - name: MEDIUM | UBTU-22-232055 | AUDIT | Ubuntu 22.04 LTS must have system commands group-owned by "root" or a system account. | Warn fact
       when:
         - not ubtu22stig_disruption_high
-        - discovered_system_bin_files_owner.stdout | length > 0
+        - discovered_system_bin_files_group.stdout | length > 0
       vars:
         warn_control_id: 'MEDIUM | UBTU-22-232055'
       ansible.builtin.import_tasks:
