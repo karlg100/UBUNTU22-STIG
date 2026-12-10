@@ -530,7 +530,7 @@
         - ubtu22stig_disruption_high
       ansible.builtin.file:
         path: "{{ item }}"
-        state: file
+        state: directory
         owner: root
       loop: "{{ discovered_system_lib_dirs_owner.stdout_lines }}"
 
@@ -578,7 +578,7 @@
         - ubtu22stig_disruption_high
       ansible.builtin.file:
         path: "{{ item }}"
-        state: file
+        state: directory
         group: root
       loop: "{{ discovered_system_lib_dirs_group.stdout_lines }}"
 
