@@ -156,10 +156,20 @@
       changed_when: false
       register: discovered_auditd_logfile_other
 
+    - name: MEDIUM | UBTU-22-653045 | AUDIT | Discover all retained audit log files
+      ansible.builtin.find:
+        paths: "{{ discovered_auditd_logfile_other.stdout | dirname }}"
+        file_type: file
+        hidden: true
+      register: discovered_auditd_logfiles_other
+
     - name: MEDIUM | UBTU-22-653045 | PATCH | Ubuntu 22.04 LTS must be configured so that audit log files are not read- or write-accessible by unauthorized users.
       ansible.builtin.file:
-        path: "{{ discovered_auditd_logfile_other.stdout }}"
+        path: "{{ item.path }}"
         mode: 'go-rwx'
+      loop: "{{ discovered_auditd_logfiles_other.files }}"
+      loop_control:
+        label: "{{ item.path }}"
 
 - name: MEDIUM | UBTU-22-653050 | PATCH | Ubuntu 22.04 LTS must be configured to permit only authorized users ownership of the audit log files.
   when: ubtu22stig_653050
@@ -186,10 +196,20 @@
       changed_when: false
       register: discovered_auditd_logfile_owner
 
+    - name: MEDIUM | UBTU-22-653050 | AUDIT | Discover all retained audit log files
+      ansible.builtin.find:
+        paths: "{{ discovered_auditd_logfile_owner.stdout | dirname }}"
+        file_type: file
+        hidden: true
+      register: discovered_auditd_logfiles_owner
+
     - name: MEDIUM | UBTU-22-653050 | PATCH | Ubuntu 22.04 LTS must be configured to permit only authorized users ownership of the audit log files.
       ansible.builtin.file:
-        path: "{{ discovered_auditd_logfile_owner.stdout }}"
+        path: "{{ item.path }}"
         owner: root
+      loop: "{{ discovered_auditd_logfiles_owner.files }}"
+      loop_control:
+        label: "{{ item.path }}"
 
 - name: MEDIUM | UBTU-22-653055 | PATCH | Ubuntu 22.04 LTS must permit only authorized groups ownership of the audit log files.
   when: ubtu22stig_653055
