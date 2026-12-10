@@ -320,7 +320,7 @@ ubtu22stig_logon_banner_nice: |
 
 ### 271xxx - Gnome Desktop
 ### Graphical/Gnome interface required
-ubtu22stig_gui: "{{ ubtu22_gnome_present.stat.exists | default(false) }}"
+ubtu22stig_gui: "{{ 'gdm3' in ansible_facts.get('packages', {}) or 'gnome-shell' in ansible_facts.get('packages', {}) }}"
 
 # UBTU-22-271025
 # ubtu22stig_screen_lock_delay is the amount of time in seconds before screen locks
