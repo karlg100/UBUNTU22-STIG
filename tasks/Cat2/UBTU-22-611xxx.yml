@@ -174,9 +174,9 @@
 
     - name: MEDIUM | UBTU-22-611055 | PATCH | Ubuntu 22.04 LTS must store only encrypted representations of passwords. | regenerate if drifted
       when:
-        - discovered_common_pwd_sha512.stdout | length > 0
         - ubtu22stig_passwd_hash_algo not in discovered_common_pwd_sha512.stdout or
           'rounds=' ~ ubtu22stig_passwd_rounds not in discovered_common_pwd_sha512.stdout
+      changed_when: true
       notify: Pam_auth_update_pwunix
       ansible.builtin.debug:
         msg: "Generated common-password does not match the required algorithm or rounds; regenerating from the profile source"
