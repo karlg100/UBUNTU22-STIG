@@ -45,7 +45,7 @@
     - ssh
   ansible.builtin.lineinfile:
     path: "{{ ubtu22stig_sshd_config_file }}"
-    regexp: ^(?i)(#|)ClientAliveCountMax\s\d*
+    regexp: (?i)^(#|)ClientAliveCountMax\s\d*
     line: "ClientAliveCountMax {{ ubtu22stig_sshd_config_clientalivecountmax }}"
     validate: sshd -t -f %s
     mode: 'go-rwx'
@@ -64,7 +64,7 @@
     - ssh
   ansible.builtin.lineinfile:
     path: "{{ ubtu22stig_sshd_config_file }}"
-    regexp: ^(?i)(#|)ClientAliveInterval\s\d*
+    regexp: (?i)^(#|)ClientAliveInterval\s\d*
     line: "ClientAliveInterval {{ ubtu22stig_sshd_config_clientaliveinterval }}"
     validate: sshd -t -f %s
     mode: 'go-rwx'
@@ -83,7 +83,7 @@
     - ssh
   ansible.builtin.lineinfile:
     path: "{{ ubtu22stig_sshd_config_file }}"
-    regexp: ^(?i)(#|)X11UseLocalhost\s\d*
+    regexp: (?i)^(#|)X11UseLocalhost\s\d*
     line: "X11UseLocalhost yes"
     validate: sshd -t -f %s
     mode: 'go-rwx'

@@ -67,7 +67,7 @@
     - account
   ansible.builtin.lineinfile:
     path: /etc/login.defs
-    regexp: ^(#|)(?i)PASS_MIN_DAYS\s\d*
+    regexp: (?i)^(#|)PASS_MIN_DAYS\s\d*
     line: "PASS_MIN_DAYS {{ ubtu22stig_pass_min_days }}"
 
 - name: MEDIUM | UBTU-22-411030 | PATCH | Ubuntu 22.04 LTS must enforce a 60-day maximum password lifetime restriction. Passwords for new users must have a 60-day maximum password lifetime restriction.
@@ -84,7 +84,7 @@
     - account
   ansible.builtin.lineinfile:
     path: /etc/login.defs
-    regexp: ^(#|)(?i)PASS_MAX_DAYS\s\d*
+    regexp: (?i)^(#|)PASS_MAX_DAYS\s\d*
     line: "PASS_MAX_DAYS {{ ubtu22stig_pass_max_days }}"
 
 - name: MEDIUM | UBTU-22-411035 | PATCH | Ubuntu 22.04 LTS must disable account identifiers (individuals, groups, roles, and devices) after 35 days of inactivity.
@@ -102,7 +102,7 @@
     - account
   ansible.builtin.lineinfile:
     path: /etc/default/useradd
-    regexp: ^(#|)(?i)INACTIVE\s*=\s*\d*
+    regexp: (?i)^(#|)INACTIVE\s*=\s*\d*
     line: "INACTIVE={{ ubtu22stig_user_inactive_days }}"
 
 - name: MEDIUM | UBTU-22-411040 | WARN | Ubuntu 22.04 LTS must automatically expire temporary accounts within 72 hours.
