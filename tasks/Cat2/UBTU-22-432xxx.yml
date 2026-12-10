@@ -52,7 +52,7 @@
     - sudo
   ansible.builtin.replace:
     path: "{{ item }}"
-    regexp: '^([^#|{% if system_is_ec2 %}ec2-user{% endif %}].*)NOPASSWD(.*)'
+    regexp: '^(?!\s*#){% if system_is_ec2 %}(?!\s*ec2-user\s){% endif %}(.*\b)NOPASSWD(\s*:.*)'
     replace: '\1PASSWD\2'
     validate: '/usr/sbin/visudo -cf %s'
   loop: "{{ prelim_sudoers_files.stdout_lines }}"
