@@ -31,9 +31,16 @@
     - V-260515
     - NIST800-53R4_AC-17
     - firewall
-  ansible.builtin.systemd_service:
-    name: ufw
-    enabled: true
+  block:
+    - name: Enable UFW firewall rules
+      community.general.ufw:
+        state: enabled
+
+    - name: Enable and start the UFW service
+      ansible.builtin.systemd_service:
+        name: ufw
+        enabled: true
+        state: started
 
 - name: MEDIUM | UBTU-22-251020 | PATCH | Ubuntu 22.04 LTS must have an application firewall enabled.
   when:
@@ -48,10 +55,16 @@
     - V-260516
     - NIST800-53R4_CM-6
     - firewall
-  ansible.builtin.systemd_service:
-    name: ufw
-    state: started
-    enabled: true
+  block:
+    - name: Activate UFW firewall rules
+      community.general.ufw:
+        state: enabled
+
+    - name: Start and enable the UFW service
+      ansible.builtin.systemd_service:
+        name: ufw
+        state: started
+        enabled: true
 
 - name: MEDIUM | UBTU-22-251025 | PATCH | Ubuntu 22.04 LTS must configure the Uncomplicated Firewall (ufw) to rate-limit impacted network interfaces.
   when:
