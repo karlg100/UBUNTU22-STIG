@@ -36,13 +36,13 @@
       ansible.builtin.find:
         paths: [ '/etc/sysctl.d', '/run/sysctl.d', '/usr/local/lib/sysctl.d', '/usr/lib/sysctl.d', '/lib/sysctl.d' ]
         pattern: '*.conf'
-        contains: kernel.randomize_va_space
+        contains: '^[ \t]*kernel\.randomize_va_space[ \t]*='
       register: discovered_sysctl_kernel_conf_files
 
     - name: MEDIUM | UBTU-22-213020 | PATCH | Ubuntu 22.04 LTS must implement address space layout randomization to protect its memory from unauthorized code execution | remove existing bad settings
       ansible.builtin.replace:
         path: "{{ item.path | default(item) }}"
-        regexp: ^\s*kernel.randomize_va_space\s*=\s*[ 0, 1 ]
+        regexp: '^[ \t]*kernel\.randomize_va_space[ \t]*=[ \t]*[01][ \t]*(?:#.*)?$'
         replace: ''
       with_items:
         - "{{ discovered_sysctl_kernel_conf_files.files | map(attribute='path') }}"
