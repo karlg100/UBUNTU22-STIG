@@ -1,54 +1,57 @@
 ---
 
-- name: "Pre Audit Setup | Setup the LE audit"
+- name: "Pre Audit Setup | Provision audit assets when requested"
   when: setup_audit
-  tags: setup_audit
-  ansible.builtin.include_tasks:
-    file: LE_audit_setup.yml
-
-- name: "Pre Audit Setup | Ensure {{ audit_conf_dir }} exists" # noqa name[template]
-  ansible.builtin.file:
-    path: "{{ audit_conf_dir }}"
-    state: directory
-    mode: 'go-w'
-
-- name: "Pre Audit Setup | If using git for content set up"
-  when: audit_content == 'git'
   block:
-    - name: "Pre Audit Setup | Install git"
-      ansible.builtin.package:
-        name: git
-        state: present
+    - name: "Pre Audit Setup | Setup the LE audit"
+      when: setup_audit
+      tags: setup_audit
+      ansible.builtin.include_tasks:
+        file: LE_audit_setup.yml
 
-    - name: "Pre Audit Setup | Retrieve audit content files from git"
-      ansible.builtin.git:
-        repo: "{{ audit_file_git }}"
-        dest: "{{ audit_conf_dir }}"
-        version: "{{ audit_git_version }}"
+    - name: "Pre Audit Setup | Ensure {{ audit_conf_dir }} exists" # noqa name[template]
+      ansible.builtin.file:
+        path: "{{ audit_conf_dir }}"
+        state: directory
+        mode: 'go-w'
 
-- name: "Pre Audit Setup | Copy to audit content files to server"
-  when: audit_content == 'copy'
-  ansible.builtin.copy:
-    src: "{{ audit_conf_source }}"
-    dest: "{{ audit_conf_dest }}"
-    mode: preserve
+    - name: "Pre Audit Setup | If using git for content set up"
+      when: audit_content == 'git'
+      block:
+        - name: "Pre Audit Setup | Install git"
+          ansible.builtin.package:
+            name: git
+            state: present
 
-- name: "Pre Audit Setup | Unarchive audit content files on server"
-  when: audit_content == 'archive'
-  ansible.builtin.unarchive:
-    src: "{{ audit_conf_source }}"
-    dest: "{{ audit_conf_dest }}"
+        - name: "Pre Audit Setup | Retrieve audit content files from git"
+          ansible.builtin.git:
+            repo: "{{ audit_file_git }}"
+            dest: "{{ audit_conf_dir }}"
+            version: "{{ audit_git_version }}"
 
-- name: "Pre Audit Setup | Get audit content from url"
-  when: audit_content == 'get_url'
-  ansible.builtin.unarchive:
-    src: "{{ audit_conf_source }}"
-    dest: "{{ audit_conf_dest }}/{{ benchmark }}-Audit"
-    remote_src: "{{ (audit_conf_source is contains('http')) | ternary(true, false) }}"
-    extra_opts: "{{ (audit_conf_source is contains('github')) | ternary('--strip-components=1', []) }}"
+    - name: "Pre Audit Setup | Copy to audit content files to server"
+      when: audit_content == 'copy'
+      ansible.builtin.copy:
+        src: "{{ audit_conf_source }}"
+        dest: "{{ audit_conf_dest }}"
+        mode: preserve
+
+    - name: "Pre Audit Setup | Unarchive audit content files on server"
+      when: audit_content == 'archive'
+      ansible.builtin.unarchive:
+        src: "{{ audit_conf_source }}"
+        dest: "{{ audit_conf_dest }}"
+
+    - name: "Pre Audit Setup | Get audit content from url"
+      when: audit_content == 'get_url'
+      ansible.builtin.unarchive:
+        src: "{{ audit_conf_source }}"
+        dest: "{{ audit_conf_dest }}/{{ benchmark }}-Audit"
+        remote_src: "{{ (audit_conf_source is contains('http')) | ternary(true, false) }}"
+        extra_opts: "{{ (audit_conf_source is contains('github')) | ternary('--strip-components=1', []) }}"
 
 - name: "Pre Audit Setup | Check Goss is available"
-  when: run_audit
+  when: run_audit or audit_only
   block:
     - name: "Pre Audit Setup | Check for goss file"
       ansible.builtin.stat:
@@ -60,11 +63,29 @@
         that: discovered_goss_available.stat.exists
         msg: "Audit has been selected: unable to find the audit binary at {{ audit_bin }}"
 
+- name: "Pre Audit Setup | Check existing audit content"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  register: discovered_audit_content
+  loop:
+    - "{{ audit_conf_dir }}/run_audit.sh"
+    - "{{ audit_conf_dir }}/goss.yml"
+    - "{{ audit_conf_dir }}/vars"
+
+- name: "Pre Audit Setup | Require audit content before execution"
+  ansible.builtin.assert:
+    that:
+      - discovered_audit_content.results[0].stat.isreg | default(false)
+      - discovered_audit_content.results[0].stat.executable | default(false)
+      - discovered_audit_content.results[1].stat.isreg | default(false)
+      - discovered_audit_content.results[2].stat.isdir | default(false)
+    fail_msg: "Audit assets are missing in {{ audit_conf_dir }}. Set setup_audit=true to provision them, or install the audit content before running with setup_audit=false."
+
 - name: "Pre Audit Setup | Copy ansible default vars values to test audit"
   tags:
     - goss_template
     - run_audit
-  when: run_audit
+  when: run_audit or audit_only
   ansible.builtin.template:
     src: lockdown_audit.yml.j2
     dest: "{{ audit_vars_path }}"

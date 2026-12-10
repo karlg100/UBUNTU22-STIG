@@ -103,7 +103,16 @@
   ansible.builtin.package_facts:
     manager: auto
 
+- name: "Run pre-remediation audit"
+  when: run_audit or audit_only
+  tags:
+    - run_audit
+    - molecule-idempotence-notest
+  ansible.builtin.import_tasks:
+    file: pre_remediation_audit.yml
+
 - name: "Include prelim tasks"
+  when: not audit_only
   tags:
     - prelim_tasks
     - run_audit
@@ -111,7 +120,7 @@
     file: prelim.yml
 
 - name: "Include CAT I patches"
-  when: ubtu22stig_cat1
+  when: ubtu22stig_cat1 and not audit_only
   tags:
     - CAT1
     - high
@@ -119,7 +128,7 @@
     file: Cat1/main.yml
 
 - name: "Include CAT II patches"
-  when: ubtu22stig_cat2
+  when: ubtu22stig_cat2 and not audit_only
   tags:
     - CAT2
     - medium
@@ -127,7 +136,7 @@
     file: Cat2/main.yml
 
 - name: "Include CAT III patches"
-  when: ubtu22stig_cat3
+  when: ubtu22stig_cat3 and not audit_only
   tags:
     - CAT3
     - low
@@ -135,7 +144,7 @@
     file: Cat3/main.yml
 
 - name: "Run auditd logic"
-  when: update_audit_template
+  when: update_audit_template and not audit_only
   tags: always
   ansible.builtin.import_tasks:
     file: auditd.yml
@@ -146,7 +155,7 @@
   ansible.builtin.meta: flush_handlers
 
 - name: "Reboot system"
-  when: reboot_required
+  when: reboot_required and not audit_only
   tags: always
   block:
     - name: "Reboot system if not skipped"
@@ -160,7 +169,7 @@
       changed_when: false
 
 - name: "Run post remediation audit"
-  when: run_audit
+  when: run_audit and not audit_only
   tags:
     - run_audit
     - molecule-idempotence-notest
@@ -168,7 +177,7 @@
     file: post_remediation_audit.yml
 
 - name: Add ansible file showing Benchmark and levels applied
-  when: create_benchmark_facts
+  when: create_benchmark_facts and not audit_only
   tags:
     - always
     - benchmark
@@ -195,6 +204,7 @@
   when:
     - fetch_audit_output
     - run_audit
+    - not audit_only
   tags:
     - always
     - molecule-idempotence-notest
@@ -202,7 +212,7 @@
     file: fetch_audit_output.yml
 
 - name: "Show Audit Summary"
-  when: run_audit
+  when: run_audit and not audit_only
   tags:
     - run_audit
     - molecule-idempotence-notest

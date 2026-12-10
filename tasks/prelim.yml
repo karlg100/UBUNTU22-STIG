@@ -44,16 +44,6 @@
   ansible.builtin.package:
     cache_valid_time: 7200
 
-- name: "PRELIM | Include pre-remediation audit tasks"
-  when:
-    - run_audit or audit_only
-    - setup_audit
-  tags:
-    - run_audit
-    - molecule-idempotence-notest
-  ansible.builtin.import_tasks:
-    file: pre_remediation_audit.yml
-
 - name: "PRELIM | PATCH | Run apt update"
   tags: always
   ansible.builtin.package:
