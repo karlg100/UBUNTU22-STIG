@@ -36,15 +36,36 @@
         line: '#offline_credentials_expiration \1'
       loop: "{{ discovered_security_cached_auth_timeout.files }}"
 
+    - name: LOW | UBTU-22-631015 | AUDIT | Read existing SSSD sections
+      when: discovered_sssd_conf.stat.exists
+      ansible.builtin.slurp:
+        src: /etc/sssd/sssd.conf
+      register: discovered_sssd_config
+
+    - name: LOW | UBTU-22-631015 | PATCH | Remove cache expiration from unsupported sections
+      when: discovered_sssd_conf.stat.exists
+      community.general.ini_file:
+        path: /etc/sssd/sssd.conf
+        section: "{{ item }}"
+        option: offline_credentials_expiration
+        state: absent
+      loop: "{{ (discovered_sssd_config.content | default('') | b64decode) | regex_findall('(?m)^\\s*\\[([^]\\r\\n]+)\\]') | reject('equalto', 'pam') | list }}"
+      notify: Restart_sssd
+
     # The sssd package ships no sssd.conf, and this role does not create one: a file
     # holding only this key has no [sssd] section or domain and would be invalid.
     # Harden the setting where a config already exists, warn where it does not.
     - name: LOW | UBTU-22-631015 | PATCH | Ubuntu 22.04 LTS must be configured such that Pluggable Authentication Module (PAM) prohibits the use of cached authentications after one day. | Ensure settings exist
       when: discovered_sssd_conf.stat.exists
-      ansible.builtin.lineinfile:
+      community.general.ini_file:
         path: /etc/sssd/sssd.conf
-        regexp: ^(#|)\s*offline_credentials_expiration\s*=\s*(?!1)
-        line: offline_credentials_expiration = 1
+        section: pam
+        option: offline_credentials_expiration
+        value: '1'
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Restart_sssd
 
     - name: LOW | UBTU-22-631015 | AUDIT | Ubuntu 22.04 LTS must be configured such that Pluggable Authentication Module (PAM) prohibits the use of cached authentications after one day. | warning
       when: not discovered_sssd_conf.stat.exists
