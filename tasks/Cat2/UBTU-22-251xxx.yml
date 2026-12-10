@@ -67,19 +67,25 @@
     - NIST800-53R4_SC-5
     - firewall
   block:
-    - name: MEDIUM | UBTU-22-251025 | AUDIT | Ubuntu 22.04 LTS must configure the Uncomplicated Firewall (ufw) to rate-limit impacted network interfaces. | discover status
-      ansible.builtin.command: ufw status numbered
+    - name: MEDIUM | UBTU-22-251025 | AUDIT | Discover configured firewall rules
+      ansible.builtin.command: ufw show added
       changed_when: false
-      failed_when: discovered_ufw_limit_status.rc not in [ 0 ,1 ]
-      register: discovered_ufw_limit_status
+      check_mode: false
+      register: discovered_ufw_added_rules
 
-    - name: MEDIUM | UBTU-22-251025 | PATCH | Ubuntu 22.04 LTS must configure the Uncomplicated Firewall (ufw) to rate-limit impacted network interfaces. | discover status
-      when:
-        - ubtu22stig_disruption_high
-        - "'ALLOW IN' in discovered_ufw_limit_status.stdout"
-        - "'on ' not in discovered_ufw_limit_status.stdout"
-      ansible.builtin.command: ufw limit "{{ ansible_facts['default_ipv4']['interface'] }}"
-      changed_when: false
+    # UFW replaces a matching rule in place when only its action changes.
+    # Preserve its ports, addresses, interfaces, comments and ordering: appending
+    # an interface-wide LIMIT would leave earlier ALLOW rules unrestricted and
+    # could admit traffic otherwise denied by the default policy.
+    - name: MEDIUM | UBTU-22-251025 | PATCH | Rate-limit existing inbound allowances
+      ansible.builtin.command:
+        cmd: "{{ item | regex_replace('^ufw allow ', 'ufw limit ') }}"
+        expand_argument_vars: false
+      loop: >-
+        {{ discovered_ufw_added_rules.stdout_lines |
+           select('match', '^ufw allow ') |
+           reject('match', '^ufw allow out ') | list }}
+      changed_when: true
 
     - name: MEDIUM | UBTU-22-251025 | WARN | Ubuntu 22.04 LTS must configure the Uncomplicated Firewall (ufw) to rate-limit impacted network interfaces. | warning
       when: not ubtu22stig_disruption_high
