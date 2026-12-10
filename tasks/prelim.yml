@@ -138,7 +138,7 @@
 
 - name: "PRELIM | AUDIT | Wireless adapter pre-requisites"
   when:
-    - ubtu22stig_291010
+    - ubtu22stig_291015
     - not system_is_container
   tags: always
   block:
@@ -154,10 +154,10 @@
 
     - name: "PRELIM | AUDIT | If wireless adapter present capture module"
       when:
-        - prelim_wireless_adapters.rc == 0
+        - prelim_wireless_adapters.stdout | length > 0
       ansible.builtin.shell: |
         set -o pipefail
-        for driverdir in $(find /sys/class/net/*/ -type d -name wireless | xargs -0 dirname);
+        for driverdir in $(find /sys/class/net/*/ -type d -name wireless -print0 | xargs -0 -r dirname);
           do basename "$(readlink -f "$driverdir"/device/driver/module)";
         done | sort -u
       args:

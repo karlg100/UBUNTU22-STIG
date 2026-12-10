@@ -21,7 +21,9 @@
   notify: Change_requires_reboot
 
 - name: MEDIUM | UBTU-22-291015 | PATCH | Ubuntu 22.04 LTS must disable all wireless network adapters.
-  when: ubtu22stig_291015
+  when:
+    - ubtu22stig_291015
+    - not system_is_container
   tags:
     - UBTU-22-291015
     - CAT2
@@ -39,7 +41,7 @@
         line: install {{ item }} true
         create: true
         mode: 'go-wx'
-      loop: "{{ prelim_wireless_modules.stdout_lines }}"
+      loop: "{{ prelim_wireless_modules.stdout_lines | default([]) }}"
 
     - name: MEDIUM | UBTU-22-291015 | PATCH | Ubuntu 22.04 LTS must disable all wireless network adapters. | blacklist
       ansible.builtin.lineinfile:
@@ -48,4 +50,4 @@
         line: "blacklist {{ item }}"
         create: true
         mode: 'go-wx'
-      loop: "{{ prelim_wireless_modules.stdout_lines }}"
+      loop: "{{ prelim_wireless_modules.stdout_lines | default([]) }}"
