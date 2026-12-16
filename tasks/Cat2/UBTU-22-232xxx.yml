@@ -524,15 +524,31 @@
       failed_when: discovered_system_lib_dirs_owner.rc not in [ 0, 1 ]
       register: discovered_system_lib_dirs_owner
 
+    - name: MEDIUM | UBTU-22-232060 | AUDIT | Ubuntu 22.04 LTS library directories must be owned by "root". | Read existing modes
+      when:
+        - discovered_system_lib_dirs_owner.stdout_lines is defined
+        - ubtu22stig_disruption_high
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: true
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      loop: "{{ discovered_system_lib_dirs_owner.stdout_lines | default([]) }}"
+      register: discovered_system_lib_dirs_owner_modes
+
     - name: MEDIUM | UBTU-22-232060 | PATCH | Ubuntu 22.04 LTS library directories must be owned by "root". | Fix
       when:
         - discovered_system_lib_dirs_owner.stdout_lines is defined
         - ubtu22stig_disruption_high
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ item.item }}"
         state: directory
         owner: root
-      loop: "{{ discovered_system_lib_dirs_owner.stdout_lines }}"
+        mode: "{{ item.stat.mode }}"
+      loop: "{{ discovered_system_lib_dirs_owner_modes.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: MEDIUM | UBTU-22-232060 | AUDIT | Ubuntu 22.04 LTS library directories must be owned by "root". | Warning
       when:
@@ -572,15 +588,31 @@
       failed_when: discovered_system_lib_dirs_group.rc not in [ 0, 1 ]
       register: discovered_system_lib_dirs_group
 
+    - name: MEDIUM | UBTU-22-232065 | AUDIT | Ubuntu 22.04 LTS library directories must be group-owned by "root". | Read existing modes
+      when:
+        - discovered_system_lib_dirs_group.stdout_lines is defined
+        - ubtu22stig_disruption_high
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: true
+        get_checksum: false
+        get_mime: false
+        get_attributes: false
+      loop: "{{ discovered_system_lib_dirs_group.stdout_lines | default([]) }}"
+      register: discovered_system_lib_dirs_group_modes
+
     - name: MEDIUM | UBTU-22-232065 | PATCH | Ubuntu 22.04 LTS library directories must be group-owned by "root". | Fix
       when:
         - discovered_system_lib_dirs_group.stdout_lines is defined
         - ubtu22stig_disruption_high
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ item.item }}"
         state: directory
         group: root
-      loop: "{{ discovered_system_lib_dirs_group.stdout_lines }}"
+        mode: "{{ item.stat.mode }}"
+      loop: "{{ discovered_system_lib_dirs_group_modes.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
 
     - name: MEDIUM | UBTU-22-232065 | AUDIT | Ubuntu 22.04 LTS library directories must be group-owned by "root". | Warning
       when:
