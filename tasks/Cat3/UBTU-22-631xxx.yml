@@ -49,6 +49,7 @@
         section: "{{ item }}"
         option: offline_credentials_expiration
         state: absent
+        create: false
       loop: "{{ (discovered_sssd_config.content | default('') | b64decode) | regex_findall('(?m)^\\s*\\[([^]\\r\\n]+)\\]') | reject('equalto', 'pam') | list }}"
       notify: Restart_sssd
 
