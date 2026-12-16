@@ -335,7 +335,13 @@ ubtu22stig_screen_lock_delay: 600
 ### ACCOUNTS ###
 ubtu22stig_pass_minlen: '15'  # 15 is minimum for STIG
 ubtu22stig_pass_difok: '8'  # 8 is minimum for STIG
-ubtu22stig_pass_max_days: '60'
+# V2R10 prescribes 180 days; keep 60 for earlier supported benchmark releases.
+# benchmark_version uses vMAJOR.MINOR.PATCH. Inventory and extra vars override this default.
+# Re-check the fallback against the official text when adding a newer benchmark release.
+# Preserve valid shorter local maximum ages; this variable is a ceiling, not a forced value.
+ubtu22stig_pass_max_days: >-
+  {{ 180 if (benchmark_version | regex_replace('^v', '')) is
+     ansible.builtin.version('2.10.0', '>=', version_type='semver') else 60 }}
 ubtu22stig_pass_min_days: '1'
 ubtu22stig_user_inactive_days: '35'
 # Faillock settings
