@@ -1,0 +1,110 @@
+---
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Validate the configured changed-character requirement
+  ansible.builtin.assert:
+    that:
+      - ubtu22stig_pass_difok is not boolean
+      - ubtu22stig_pass_difok | string | trim is match('^[+]?[0-9]+$')
+      - ubtu22stig_pass_difok | int >= 0
+      - ubtu22stig_pass_difok | int <= 2147483647
+      - ubtu22stig_pass_difok_preserve_stronger is boolean
+    fail_msg: difok must be a nonnegative integer or integer string; preserve_stronger must be a boolean.
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Inspect the main configuration and standard password stack
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: true
+    get_checksum: false
+    get_mime: false
+    get_attributes: false
+  loop:
+    - /etc/security/pwquality.conf
+    - /etc/pam.d/common-password
+  register: discovered_difok_paths
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Find pwquality configuration snippets
+  ansible.builtin.find:
+    paths: /etc/security/pwquality.conf.d
+    patterns: '*.conf'
+    file_type: any
+    hidden: true
+  register: discovered_difok_snippets
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Select regular and linked snippets
+  ansible.builtin.set_fact:
+    discovered_difok_files: "{{ (discovered_difok_snippets.files | selectattr('isreg') | list) + (discovered_difok_snippets.files | selectattr('islnk') | list) }}"
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Read existing policy
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: "{{ (discovered_difok_paths.results | selectattr('stat.exists') | map(attribute='item') | list) + (discovered_difok_files | map(attribute='path') | list) }}"
+  register: discovered_difok_contents
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Initialize policy discovery
+  ansible.builtin.set_fact:
+    discovered_difok_values: []
+    discovered_difok_pam_lines: []
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Collect active file requirements
+  when: item.source != '/etc/pam.d/common-password'
+  ansible.builtin.set_fact:
+    discovered_difok_values: "{{ discovered_difok_values + ((item.content | b64decode) | regex_findall('(?m)^[ \\t]*difok[ \\t]*=[ \\t]*([+]?[0-9]+)[ \\t]*(?:#.*)?\\r?$') | map('int') | list) }}"
+  loop: "{{ discovered_difok_contents.results }}"
+  loop_control:
+    label: "{{ item.source }}"
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Collect active standard-stack pwquality lines
+  when: item.source == '/etc/pam.d/common-password'
+  ansible.builtin.set_fact:
+    discovered_difok_pam_lines: "{{ (item.content | b64decode) | regex_findall('(?m)^[ \\t]*-?password[ \\t]+(?:\\[[^]\\r\\n]+\\]|[^ \\t#\\r\\n]+)[ \\t]+(?:[^ \\t#\\r\\n]*/)?pam_pwquality\\.so(?:[ \\t]+[^\\r\\n]*)?$') }}"
+  loop: "{{ discovered_difok_contents.results }}"
+  loop_control:
+    label: "{{ item.source }}"
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Collect overriding PAM requirements
+  ansible.builtin.set_fact:
+    discovered_difok_values: "{{ discovered_difok_values + (item.split('#', 1)[0] | regex_findall('(?:^|[ \\t])difok=([+]?[0-9]+)(?=[ \\t]|$)') | map('int') | list) }}"
+  loop: "{{ discovered_difok_pam_lines }}"
+
+- name: MEDIUM | UBTU-22-611040 | AUDIT | Select the changed-character requirement
+  ansible.builtin.set_fact:
+    discovered_difok_effective: >-
+      {{ (([ubtu22stig_pass_difok | int] + discovered_difok_values) | max)
+         if (ubtu22stig_pass_difok_preserve_stronger and ubtu22stig_pass_difok | int > 0)
+         else ubtu22stig_pass_difok | int }}
+
+- name: MEDIUM | UBTU-22-611040 | PATCH | Remove conflicting snippet assignments
+  ansible.builtin.replace:
+    path: "{{ item.path }}"
+    regexp: '(?m)^[ \t]*difok[ \t]*=[^\r\n]*(?:\r?\n|$)'
+    replace: ''
+  loop: "{{ discovered_difok_files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: MEDIUM | UBTU-22-611040 | PATCH | Remove duplicate main-file assignments
+  when: discovered_difok_paths.results[0].stat.exists
+  ansible.builtin.replace:
+    path: /etc/security/pwquality.conf
+    regexp: '(?m)^[ \t]*difok[ \t]*=[^\r\n]*(?:\r?\n|$)(?=[\s\S]*^[ \t]*difok[ \t]*=)'
+    replace: ''
+
+- name: MEDIUM | UBTU-22-611040 | PATCH | Set one explicit main-file requirement
+  ansible.builtin.lineinfile:
+    path: /etc/security/pwquality.conf
+    regexp: '^[ \t]*difok[ \t]*='
+    line: 'difok = {{ discovered_difok_effective }}'
+    create: true
+    mode: "{{ discovered_difok_paths.results[0].stat.mode | default('0644') }}"
+
+- name: MEDIUM | UBTU-22-611040 | PATCH | Align existing standard-stack PAM overrides
+  vars:
+    discovered_difok_pam_prefix: "{{ item.split('#', 1)[0] }}"
+    discovered_difok_pam_comment: "{{ ('#' ~ item.split('#', 1)[1]) if '#' in item else '' }}"
+  when: discovered_difok_pam_prefix is search('(?:^|[ \t])difok=')
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/common-password
+    regexp: "^{{ item | regex_escape }}$"
+    line: "{{ (discovered_difok_pam_prefix | regex_replace('(?<!\\S)difok=\\S+', 'difok=' ~ (discovered_difok_effective | string))) ~ discovered_difok_pam_comment }}"
+    create: false
+  loop: "{{ discovered_difok_pam_lines }}"

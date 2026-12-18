@@ -114,10 +114,8 @@
     - V-260566
     - NIST800-53R4_NA
     - password
-  ansible.builtin.lineinfile:
-    path: /etc/security/pwquality.conf
-    regexp: ^(#|)difok\s*=
-    line: 'difok = {{ ubtu22stig_pass_difok }}'
+  ansible.builtin.import_tasks:
+    file: Cat2/difok.yml
 
 - name: MEDIUM | UBTU-22-611045 | PATCH | Ubuntu 22.04 LTS must be configured so that when passwords are changed or new passwords are established, pwquality must be used.
   when: ubtu22stig_611045

@@ -335,6 +335,10 @@ ubtu22stig_screen_lock_delay: 600
 ### ACCOUNTS ###
 ubtu22stig_pass_minlen: '15'  # 15 is minimum for STIG
 ubtu22stig_pass_difok: '8'  # 8 is minimum for STIG
+# Positive difok values are a floor by default: preserve stronger active file/PAM values.
+# Set false to apply the configured value exactly, including an explicit reduction to 8.
+# An explicit difok of 0 always disables the comparison and is a non-STIG exception.
+ubtu22stig_pass_difok_preserve_stronger: true
 ubtu22stig_pass_max_days: '60'
 ubtu22stig_pass_min_days: '1'
 ubtu22stig_user_inactive_days: '35'
